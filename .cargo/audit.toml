@@ -1,0 +1,8 @@
+# sqlx's macros put sqlx-mysql and sqlx-sqlite in Cargo.lock even though only the
+# `postgres` feature is enabled. Before adding an id here, confirm the crate is never
+# compiled: `cargo tree --target all -e all -i <crate>` must print nothing.
+[advisories]
+ignore = [
+    "RUSTSEC-2023-0071", # rsa: lockfile-only via sqlx-mysql, not compiled
+    "RUSTSEC-2026-0459", # libsqlite3-sys: lockfile-only via sqlx-sqlite, not compiled
+]

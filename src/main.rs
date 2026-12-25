@@ -93,13 +93,11 @@ async fn main() {
         }
     });
 
-    let handler = dptree::entry()
-        .branch(handlers::commands::router())
-        .branch(Update::filter_message().endpoint(handlers::message::handle))
-        .branch(Update::filter_edited_message().endpoint(handlers::message::handle));
+    let handler = handlers::router();
 
     let mut dispatcher = Dispatcher::builder(bot, handler)
         .dependencies(dptree::deps![state])
+        .default_handler(|update| async move { handlers::log_unhandled(&update) })
         .build();
 
     let dispatcher_shutdown = dispatcher.shutdown_token();

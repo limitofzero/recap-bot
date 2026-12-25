@@ -17,12 +17,16 @@ pub async fn build_recap(
         return Ok("Недостаточно сообщений для саммари.".to_string());
     }
 
-    log::debug!("formatted prompt:\n{}", formatted);
+    log::debug!(
+        "recap prompt: messages={}, bytes={}",
+        messages.len(),
+        formatted.len()
+    );
 
     let result = ai_client
         .make_request(system_prompt, &formatted, false)
         .await?;
-    log::debug!("ai response: {}", result);
+    log::debug!("recap ai response: bytes={}", result.len());
 
     Ok(result)
 }

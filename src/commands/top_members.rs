@@ -8,9 +8,13 @@ use teloxide::{
     Bot,
 };
 
-use crate::{app::AppState, domain::promts::Prompt, services};
+use crate::{app::AppState, domain::promts::Prompt, handlers::rate_limit, services};
 
 pub async fn handle(bot: Bot, msg: Message, state: AppState) -> Result<(), teloxide::RequestError> {
+    if !rate_limit::allowed(&bot, &msg, &state.rate_limiter).await? {
+        return Ok(());
+    }
+
     let chat_id = msg.chat_id();
     let prompt = state
         .get_promt_or_error(Prompt::TopMembers)

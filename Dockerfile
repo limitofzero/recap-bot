@@ -34,7 +34,7 @@ USER botuser
 # EXPOSE 8080
 
 # Set environment variables
-ENV RUST_LOG=debug
+ENV RUST_LOG=info
 
 # Run the bot
 CMD ["./recap-bot"]

@@ -4,6 +4,10 @@ use reqwest::Client;
 
 use crate::errors::AppError;
 
+/// Providers may echo parts of the request (chat messages) in error bodies, and
+/// `AppError` ends up in the logs, so only a short prefix of the body is kept.
+const MAX_ERROR_BODY_CHARS: usize = 300;
+
 #[derive(Debug, serde::Serialize)]
 struct Message<'a> {
     role: &'a str,
@@ -112,7 +116,8 @@ impl AiClient {
             let body = response.text().await.unwrap_or_default();
             return Err(AppError::AiResponse(format!(
                 "status: {}, body: {}",
-                status, body
+                status,
+                truncate_error_body(&body)
             )));
         }
 
@@ -149,5 +154,45 @@ impl AiClient {
         }
 
         Ok(choice.message.content)
+    }
+}
+
+fn truncate_error_body(body: &str) -> String {
+    match body.char_indices().nth(MAX_ERROR_BODY_CHARS) {
+        Some((end, _)) => format!("{}... (truncated)", &body[..end]),
+        None => body.to_string(),
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn short_error_body_is_unchanged() {
+        assert_eq!(truncate_error_body("bad request"), "bad request");
+
+        let at_limit = "a".repeat(MAX_ERROR_BODY_CHARS);
+        assert_eq!(truncate_error_body(&at_limit), at_limit);
+    }
+
+    #[test]
+    fn long_ascii_error_body_is_cut_and_marked() {
+        let body = "a".repeat(MAX_ERROR_BODY_CHARS + 1);
+        let expected = format!("{}... (truncated)", "a".repeat(MAX_ERROR_BODY_CHARS));
+        assert_eq!(truncate_error_body(&body), expected);
+    }
+
+    #[test]
+    fn multi_byte_error_body_is_cut_on_char_boundary() {
+        // The leading one-byte char puts every Cyrillic char at an odd byte offset.
+        let body = format!("a{}", "ж".repeat(MAX_ERROR_BODY_CHARS));
+        let expected = format!("a{}... (truncated)", "ж".repeat(MAX_ERROR_BODY_CHARS - 1));
+        assert_eq!(truncate_error_body(&body), expected);
+    }
+
+    #[test]
+    fn empty_error_body_stays_empty() {
+        assert_eq!(truncate_error_body(""), "");
     }
 }

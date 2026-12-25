@@ -18,7 +18,7 @@ jobs:
         uses: actions/checkout@v5
 
       - name: Copy manifests to server
-        uses: appleboy/scp-action@v1.0.0
+        uses: appleboy/scp-action@ff85246acaad7bdce478db94a363cd2bf7c90345 # v1.0.0
         with:
           host: ${{ secrets.SERVER_HOST }}
           username: ${{ secrets.SERVER_USER }}
@@ -26,10 +26,9 @@ jobs:
           source: ".github/k8s/*.yaml"
           target: "/tmp/k8s-manifests"
           strip_components: 2
-          debug: true
 
       - name: Deploy to k8s
-        uses: appleboy/ssh-action@v1.0.3
+        uses: appleboy/ssh-action@029f5b4aeeeb58fdfe1410a5d17f967dacf36262 # v1.0.3
         env:
           POSTGRES_PASSWORD: ${{ secrets.POSTGRES_PASSWORD }}
           TELOXIDE_TOKEN: ${{ secrets.TELOXIDE_TOKEN }}
@@ -60,8 +59,9 @@ jobs:
             kubectl apply -f /tmp/k8s-manifests/redis.yaml
             kubectl rollout status deployment/redis -n recap-bot --timeout=2m
 
+            # RATE_PER_USER is parsed as a number: an empty value would crash the app, so omit it when unset.
             kubectl -n recap-bot create configmap recap-bot-config \
-              --from-literal=RATE_PER_USER="$RATE_PER_USER" \
+              ${RATE_PER_USER:+"--from-literal=RATE_PER_USER=$RATE_PER_USER"} \
               --dry-run=client -o yaml | kubectl apply -f -
 
             kubectl -n recap-bot create secret generic recap-bot-secrets \

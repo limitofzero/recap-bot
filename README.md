@@ -82,6 +82,21 @@ cargo fmt                                     # format
 cargo sqlx prepare -- --bin recap-bot         # refresh .sqlx offline cache after SQL changes
 ```
 
+## Enabling a chat
+
+The bot is **off by default** in every new chat (groups and DMs alike): it saves nothing, replies to nothing and spends no LLM tokens there. The first message it receives from a new chat only adds a row to `chats` with `enabled = false`.
+
+```sql
+-- find the chat
+SELECT id, title, enabled, created_at FROM chats ORDER BY created_at DESC;
+
+-- enable / disable it
+UPDATE chats SET enabled = TRUE  WHERE id = -1001234567890;
+UPDATE chats SET enabled = FALSE WHERE id = -1001234567890;
+```
+
+The change applies from the next message, no restart needed. For DMs the chat id equals the user id and the title is empty.
+
 ## Migrations
 
 ```bash

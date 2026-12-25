@@ -1,0 +1,15 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "\n            INSERT INTO chats (id, title)\n            VALUES ($1, $2)\n            ON CONFLICT (id) DO NOTHING\n        ",
+  "describe": {
+    "columns": [],
+    "parameters": {
+      "Left": [
+        "Int8",
+        "Text"
+      ]
+    },
+    "nullable": []
+  },
+  "hash": "05c49ee1f39a961c4ab78a0f1b940b0841c220195e63d054d01975f3553c0470"
+}
