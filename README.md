@@ -25,7 +25,8 @@ src/
 │
 ├── services/            # business logic, framework-agnostic
 │   ├── mod.rs
-│   └── messages.rs      # save(): extract fields → upsert chat → upsert message
+│   ├── messages.rs      # save(): extract fields → upsert chat → upsert message
+│   └── moderation/      # antispam: pure decisions, service, Telegram/storage traits
 │
 ├── repositories/        # SQL only (sqlx queries)
 │   ├── mod.rs
@@ -97,6 +98,74 @@ UPDATE chats SET enabled = FALSE WHERE id = -1001234567890;
 
 The change applies from the next message, no restart needed. For DMs the chat id equals the user id and the title is empty.
 
+## Antispam
+
+Screens accounts that join a group. Off by default; a chat admin switches it on, in a chat that is already [enabled](#enabling-a-chat):
+
+| Command (admins only) | Effect |
+|---|---|
+| `/antispam` | show the current mode |
+| `/antispam off` | no screening |
+| `/antispam shadow` | evaluate newcomers and log the verdicts, nothing visible happens in the chat |
+| `/antispam enforce` | captcha, then bans for spam |
+| `/unban <id \| @username>` | lift the ban and never screen this member again |
+
+The bot must be a chat **administrator** in both modes: Telegram reports joins only to admins. `enforce` works only in supergroups and also needs the rights to **ban users** and **delete messages**. `/antispam` names what is missing.
+
+### What happens to a newcomer
+
+1. **Captcha** (`enforce` only). The joiner is muted, their messages are deleted, and they get one attempt and 2 minutes to answer. Otherwise they are kicked, but can rejoin and try again.
+2. **First message.** A text or caption is checked by the LLM: one call per message until the member is trusted.
+
+| First message | `enforce` | `shadow` |
+|---|---|---|
+| normal text | member becomes trusted, message is handled as usual | same |
+| spam, confidence ≥ 0.8 | deleted, member banned for good | logged, member becomes trusted |
+| photo, video, GIF or document without text | deleted, member banned for good, no LLM call | logged, member becomes trusted |
+| spam with lower confidence, LLM error or 15 s timeout, sticker, voice, poll and so on | stays in the chat, but is not saved or handled; the next message is checked again | handled as usual; the next message is checked again |
+
+For 24 hours after a member passes this check, the text of their **edits** is checked too, and an edit into spam leads to a ban. Members trusted by an admin (added, promoted or unbanned) are exempt. Spam sent **on behalf of a channel** is deleted and the channel is banned; every such message costs an LLM call.
+
+Not screened: bots, people added by a chat admin, members the bot already knew, anonymous admins, posts from the linked channel. Switching `enforce` off lets in everyone who is still solving a captcha.
+
+### Moderation log
+
+Every decision and every failed Telegram request (`action_failed`) is written to `moderation_log`.
+
+```sql
+-- recent bans (for a channel, user_id is the channel id)
+SELECT created_at, user_id, action, reason, confidence, message_text
+FROM moderation_log
+WHERE chat_id = -1001234567890 AND action IN ('spam_banned', 'media_banned')
+ORDER BY created_at DESC
+LIMIT 50;
+
+-- who would have been banned: review before switching from shadow to enforce
+SELECT created_at, user_id, action, reason, confidence, message_text
+FROM moderation_log
+WHERE chat_id = -1001234567890
+  AND mode = 'shadow'
+  AND action IN ('spam_detected', 'media_detected', 'spam_suspected')
+ORDER BY created_at DESC;
+
+-- is anything broken
+SELECT action, reason, COUNT(*)
+FROM moderation_log
+WHERE action IN ('action_failed', 'classifier_error') AND created_at > NOW() - INTERVAL '1 day'
+GROUP BY action, reason
+ORDER BY COUNT(*) DESC;
+```
+
+### Known limits
+
+- Pictures are not looked at, only their captions. Polls, contacts, stickers and quoted messages are not checked either.
+- Only the first 2000 characters of a text are checked.
+- A spammer who starts with a harmless message is trusted; later new messages are not checked.
+- An edit of a trusted member that leaves a picture without text is not acted upon.
+- Updates of one chat are handled one by one, so a slow LLM delays that chat by up to 15 s per checked message.
+- `/unban` works for members only. A banned channel is unbanned in the Telegram chat settings.
+- If the bot loses its admin rights, joins silently stop being screened.
+
 ## Migrations
 
 ```bash
@@ -125,13 +194,14 @@ Migrations live in `./migrations` and run automatically on bot startup (`migrate
 | Metric | Type | Labels |
 |---|---|---|
 | `bot_messages_received_total` | counter | — |
+| `bot_moderation_actions_total` | counter | `action` — same values as `moderation_log.action` |
 | `bot_db_query_seconds` | histogram (summary) | `operation` ∈ `{insert_chat, insert_message}` |
 
 ## Deployment
 
 Production deploy targets a single-node **k3s** cluster. CI/CD lives in `.github/workflows/`:
 
-- **`ci.yml`** — lint + sqlx offline cache check on every PR / push to main
+- **`ci.yml`** — lint, tests, dependency audit + sqlx offline cache check on every PR / push to main
 - **`build-image.yml`** — build & push Docker image to GHCR on push to main
 - **`deploy.yml`** — applies k8s manifests via SSH, rolls out the Deployment
 

@@ -1,0 +1,58 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "\n            WITH expired AS MATERIALIZED (\n                SELECT chat_id, user_id\n                FROM join_challenges\n                WHERE expires_at <= $1\n                ORDER BY expires_at\n                LIMIT 1\n                FOR UPDATE SKIP LOCKED\n            )\n            DELETE FROM join_challenges j\n            USING expired e, chats c\n            WHERE j.chat_id = e.chat_id AND j.user_id = e.user_id AND c.id = j.chat_id\n            RETURNING\n                j.chat_id,\n                j.user_id,\n                j.answer,\n                j.message_id,\n                j.muted,\n                c.antispam_mode,\n                c.enabled AS chat_enabled\n        ",
+  "describe": {
+    "columns": [
+      {
+        "ordinal": 0,
+        "name": "chat_id",
+        "type_info": "Int8"
+      },
+      {
+        "ordinal": 1,
+        "name": "user_id",
+        "type_info": "Int8"
+      },
+      {
+        "ordinal": 2,
+        "name": "answer",
+        "type_info": "Int4"
+      },
+      {
+        "ordinal": 3,
+        "name": "message_id",
+        "type_info": "Int8"
+      },
+      {
+        "ordinal": 4,
+        "name": "muted",
+        "type_info": "Bool"
+      },
+      {
+        "ordinal": 5,
+        "name": "antispam_mode",
+        "type_info": "Text"
+      },
+      {
+        "ordinal": 6,
+        "name": "chat_enabled",
+        "type_info": "Bool"
+      }
+    ],
+    "parameters": {
+      "Left": [
+        "Timestamptz"
+      ]
+    },
+    "nullable": [
+      false,
+      false,
+      false,
+      true,
+      false,
+      false,
+      false
+    ]
+  },
+  "hash": "cfc07d868cffe333b3f50ccbf84fbb63ab41abe35b72b73e8495c7d5d4b03228"
+}

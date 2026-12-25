@@ -1,0 +1,35 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "\n            SELECT\n                c.antispam_mode,\n                m.trust_status AS \"trust_status?\",\n                m.trust_changed_at\n            FROM chats c\n            LEFT JOIN chat_members m ON m.chat_id = c.id AND m.user_id = $2\n            WHERE c.id = $1\n        ",
+  "describe": {
+    "columns": [
+      {
+        "ordinal": 0,
+        "name": "antispam_mode",
+        "type_info": "Text"
+      },
+      {
+        "ordinal": 1,
+        "name": "trust_status?",
+        "type_info": "Text"
+      },
+      {
+        "ordinal": 2,
+        "name": "trust_changed_at",
+        "type_info": "Timestamptz"
+      }
+    ],
+    "parameters": {
+      "Left": [
+        "Int8",
+        "Int8"
+      ]
+    },
+    "nullable": [
+      false,
+      false,
+      true
+    ]
+  },
+  "hash": "8e3b2a6772d79ef5fb6e10e0ad502a086331e1846edb4005fb9b86f94ca2a85a"
+}

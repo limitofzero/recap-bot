@@ -1,0 +1,17 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "\n            UPDATE join_challenges\n            SET message_id = $3, muted = $4\n            WHERE chat_id = $1 AND user_id = $2\n        ",
+  "describe": {
+    "columns": [],
+    "parameters": {
+      "Left": [
+        "Int8",
+        "Int8",
+        "Int8",
+        "Bool"
+      ]
+    },
+    "nullable": []
+  },
+  "hash": "01516c279372c05e1c2ca67289c63223efef3d27c10112fd355e4c4a195fdaf9"
+}

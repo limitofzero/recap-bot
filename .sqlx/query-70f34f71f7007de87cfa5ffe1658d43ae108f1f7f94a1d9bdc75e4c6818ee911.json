@@ -1,0 +1,17 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "\n            WITH member AS (\n                INSERT INTO chat_members (chat_id, user_id, trust_status, trust_changed_at)\n                VALUES ($1, $2, 'pending_captcha', NOW())\n                ON CONFLICT (chat_id, user_id)\n                DO UPDATE\n                SET\n                    trust_status = EXCLUDED.trust_status,\n                    trust_changed_at = EXCLUDED.trust_changed_at,\n                    deleted_at = NULL\n            )\n            INSERT INTO join_challenges (chat_id, user_id, answer, expires_at)\n            VALUES ($1, $2, $3, $4)\n            ON CONFLICT (chat_id, user_id)\n            DO UPDATE\n            SET\n                answer = EXCLUDED.answer,\n                message_id = NULL,\n                muted = FALSE,\n                expires_at = EXCLUDED.expires_at,\n                created_at = NOW()\n        ",
+  "describe": {
+    "columns": [],
+    "parameters": {
+      "Left": [
+        "Int8",
+        "Int8",
+        "Int4",
+        "Timestamptz"
+      ]
+    },
+    "nullable": []
+  },
+  "hash": "70f34f71f7007de87cfa5ffe1658d43ae108f1f7f94a1d9bdc75e4c6818ee911"
+}

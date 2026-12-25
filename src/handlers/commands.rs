@@ -25,6 +25,8 @@ async fn dispatch(
             .map(|_| ()),
         Command::Recap(args) => commands::recap::handle(bot, msg, args, state).await,
         Command::TopMembers => commands::top_members::handle(bot, msg, state).await,
+        Command::Antispam(args) => commands::antispam::handle(bot, msg, args, state).await,
+        Command::Unban(args) => commands::unban::handle(bot, msg, args, state).await,
         Command::UserRecap(username) => {
             commands::user_recap::handle(bot, msg, username, state).await
         }

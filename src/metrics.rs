@@ -1,5 +1,7 @@
 use std::time::Duration;
 
+use crate::domain::moderation::ModerationAction;
+
 pub fn message_received(kind: MessageKind) {
     ::metrics::counter!("bot_messages_received_total", "kind" => kind.as_str()).increment(1);
 }
@@ -12,6 +14,10 @@ pub fn db_query(op: DbOp, elapsed: Duration) {
 
 pub fn llm_tokens(kind: TokenKind, count: u64) {
     ::metrics::counter!("bot_llm_tokens_total", "kind" => kind.as_str()).increment(count);
+}
+
+pub fn moderation_action(action: ModerationAction) {
+    ::metrics::counter!("bot_moderation_actions_total", "action" => action.as_str()).increment(1);
 }
 
 #[derive(Debug, Clone, Copy)]
@@ -41,6 +47,18 @@ pub enum DbOp {
     UpsertUser,
     SelectTopMembers,
     SelectRecentUsersMessages,
+    SelectAntispamMode,
+    UpdateAntispamMode,
+    SelectMemberContext,
+    SelectPendingMembers,
+    UpsertTrustStatus,
+    UpdateTrustStatus,
+    SelectMember,
+    ResetTrustStatus,
+    InsertChallenge,
+    UpdateChallenge,
+    DeleteChallenge,
+    InsertModerationLog,
 }
 
 impl DbOp {
@@ -54,6 +72,18 @@ impl DbOp {
             Self::UpsertUser => "upsert_user",
             Self::SelectTopMembers => "select_top_members",
             Self::SelectRecentUsersMessages => "select_recent_user_messages",
+            Self::SelectAntispamMode => "select_antispam_mode",
+            Self::UpdateAntispamMode => "update_antispam_mode",
+            Self::SelectMemberContext => "select_member_context",
+            Self::SelectPendingMembers => "select_pending_members",
+            Self::UpsertTrustStatus => "upsert_trust_status",
+            Self::UpdateTrustStatus => "update_trust_status",
+            Self::SelectMember => "select_member",
+            Self::ResetTrustStatus => "reset_trust_status",
+            Self::InsertChallenge => "insert_challenge",
+            Self::UpdateChallenge => "update_challenge",
+            Self::DeleteChallenge => "delete_challenge",
+            Self::InsertModerationLog => "insert_moderation_log",
         }
     }
 }

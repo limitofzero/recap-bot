@@ -6,6 +6,7 @@ pub enum Prompt {
     Recap,
     ResponseToUser,
     UserRecap,
+    SpamCheck,
 }
 
 impl fmt::Display for Prompt {
@@ -15,6 +16,7 @@ impl fmt::Display for Prompt {
             Prompt::TopMembers => "top_members",
             Prompt::ResponseToUser => "response_to_user",
             Prompt::UserRecap => "user_recap",
+            Prompt::SpamCheck => "spam_check",
         };
 
         write!(f, "{}", str)

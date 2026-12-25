@@ -1,0 +1,17 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "\n            INSERT INTO chat_members (chat_id, user_id, trust_status, trust_changed_at)\n            VALUES ($1, $2, $3, CASE WHEN $4::BOOLEAN THEN NOW() END)\n            ON CONFLICT (chat_id, user_id)\n            DO UPDATE\n            SET\n                trust_status = EXCLUDED.trust_status,\n                trust_changed_at = EXCLUDED.trust_changed_at,\n                deleted_at = NULL\n        ",
+  "describe": {
+    "columns": [],
+    "parameters": {
+      "Left": [
+        "Int8",
+        "Int8",
+        "Text",
+        "Bool"
+      ]
+    },
+    "nullable": []
+  },
+  "hash": "4fbf9aa6ba0c6cf97a894e16520f850476b8668919aee7bc4d193b3ceb052a04"
+}

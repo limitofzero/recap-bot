@@ -2336,6 +2336,7 @@ dependencies = [
  "metrics",
  "metrics-exporter-prometheus",
  "pretty_env_logger",
+ "rand 0.10.5",
  "redis",
  "reqwest",
  "serde",

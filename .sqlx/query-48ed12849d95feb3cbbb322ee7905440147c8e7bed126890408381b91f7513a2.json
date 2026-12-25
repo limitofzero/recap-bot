@@ -1,0 +1,17 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "\n            UPDATE chat_members\n            SET trust_status = $4, trust_changed_at = NOW()\n            WHERE chat_id = $1 AND user_id = $2 AND trust_status = $3\n        ",
+  "describe": {
+    "columns": [],
+    "parameters": {
+      "Left": [
+        "Int8",
+        "Int8",
+        "Text",
+        "Text"
+      ]
+    },
+    "nullable": []
+  },
+  "hash": "48ed12849d95feb3cbbb322ee7905440147c8e7bed126890408381b91f7513a2"
+}

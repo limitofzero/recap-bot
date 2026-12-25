@@ -4,6 +4,7 @@ use crate::config::Config;
 use crate::domain::commands::Command;
 use crate::infra::ai_client::AiClient;
 use crate::infra::rate_limiter::RateLimiter;
+use crate::services::moderation;
 use redis::aio::ConnectionManager;
 use sqlx::{migrate, postgres::PgPoolOptions};
 use teloxide::prelude::*;
@@ -76,7 +77,14 @@ async fn main() {
     let bot_id = me.id.0;
     let bot_name = me.user.username.expect("bot name is undefined");
 
-    let state = app::AppState::new(pool.clone(), ai_client, rate_limiter, bot_name, bot_id);
+    let state = app::AppState::new(
+        pool.clone(),
+        ai_client,
+        rate_limiter,
+        bot_name,
+        bot_id,
+        bot.clone(),
+    );
 
     let pool_for_health = pool.clone();
     let health_shutdown_token = shutdown_token.clone();
@@ -91,6 +99,12 @@ async fn main() {
         {
             log::error!("health server is crashed: {}", err);
         }
+    });
+
+    let sweeper_shutdown_token = shutdown_token.clone();
+    let moderation = state.moderation.clone();
+    let sweeper = tokio::spawn(async move {
+        moderation::sweeper::run(&moderation, sweeper_shutdown_token).await;
     });
 
     let handler = handlers::router();
@@ -110,7 +124,8 @@ async fn main() {
     let _ = dispatcher_shutdown.shutdown();
     log::info!("shutdown signal received, draining...");
 
-    match tokio::time::timeout(Duration::from_secs(25), dispatch).await {
+    let drain = async { tokio::join!(dispatch, sweeper) };
+    match tokio::time::timeout(Duration::from_secs(25), drain).await {
         Ok(_) => log::info!("drained cleanly"),
         Err(_) => log::warn!("drain timeout"),
     };

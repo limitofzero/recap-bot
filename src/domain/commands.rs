@@ -14,4 +14,10 @@ pub enum Command {
 
     #[command(description = "User recap. Usage: /user-recap @username")]
     UserRecap(String),
+
+    #[command(description = "Antispam mode, admins only. Usage: /antispam off|shadow|enforce")]
+    Antispam(String),
+
+    #[command(description = "Unban a member, admins only. Usage: /unban <id | @username>")]
+    Unban(String),
 }

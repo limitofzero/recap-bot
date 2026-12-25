@@ -1,0 +1,24 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "\n            SELECT m.user_id\n            FROM chat_members m\n            INNER JOIN users u ON u.id = m.user_id\n            WHERE\n                m.chat_id = $1\n                AND (m.user_id = $2 OR LOWER(u.username) = LOWER($3))\n            ORDER BY (m.trust_status = 'banned') DESC, m.last_seen_at DESC\n            LIMIT 1\n        ",
+  "describe": {
+    "columns": [
+      {
+        "ordinal": 0,
+        "name": "user_id",
+        "type_info": "Int8"
+      }
+    ],
+    "parameters": {
+      "Left": [
+        "Int8",
+        "Int8",
+        "Text"
+      ]
+    },
+    "nullable": [
+      false
+    ]
+  },
+  "hash": "663acc74b31973813c81195a0231e29a0fa2eacdc14e9e4bbcddf4a6cf89630f"
+}

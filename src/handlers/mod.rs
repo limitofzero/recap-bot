@@ -8,12 +8,16 @@ use crate::services;
 
 pub mod commands;
 pub mod message;
+pub mod moderation;
 pub mod rate_limit;
 
-/// The whole handler tree. The enabled-chat check sits at the root, so it applies
-/// to every branch, including the ones added later.
+/// The whole handler tree. The enabled-chat check and the antispam gate sit at the root,
+/// so they apply to every branch, including the ones added later.
 pub fn router() -> UpdateHandler<RequestError> {
     enabled_chats_only()
+        .chain(allowed_messages_only())
+        .branch(Update::filter_chat_member().endpoint(moderation::on_member_update))
+        .branch(Update::filter_callback_query().endpoint(moderation::on_callback))
         .branch(commands::router())
         .branch(Update::filter_message().endpoint(message::handle))
         .branch(Update::filter_edited_message().endpoint(message::handle))
@@ -39,6 +43,12 @@ fn enabled_chats_only() -> UpdateHandler<RequestError> {
     )
 }
 
+/// Stops messages the antispam has already dealt with; other updates pass through.
+fn allowed_messages_only() -> UpdateHandler<RequestError> {
+    // `entry` for the same reason as above.
+    dptree::filter_async_with_description(DpHandlerDescription::entry(), moderation::is_allowed)
+}
+
 #[cfg(test)]
 mod tests {
     use std::ops::ControlFlow;
@@ -47,6 +57,8 @@ mod tests {
     use serde_json::json;
     use sqlx::PgPool;
     use teloxide::dptree::deps;
+    use teloxide::types::Me;
+    use teloxide::Bot;
 
     use super::*;
     use crate::infra::{ai_client::AiClient, rate_limiter::RateLimiter};
@@ -54,18 +66,27 @@ mod tests {
     const CHAT_ID: i64 = -100;
 
     fn update(kind: &str, text: &str) -> Update {
+        let chat = json!({ "id": CHAT_ID, "type": "group", "title": "t" });
+        let user = json!({ "id": 5, "is_bot": false, "first_name": "u" });
         let mut message = json!({
-            "message_id": 1,
-            "date": 0,
-            "chat": { "id": CHAT_ID, "type": "group", "title": "t" },
-            "from": { "id": 5, "is_bot": false, "first_name": "u" },
-            "text": text,
+            "message_id": 1, "date": 1, "chat": chat, "from": user, "text": text,
         });
         if kind == "edited_message" {
             message["edit_date"] = json!(1);
         }
+        let payload = match kind {
+            "callback_query" => json!({
+                "id": "q", "from": user, "chat_instance": "c", "data": text, "message": message,
+            }),
+            "chat_member" => json!({
+                "chat": chat, "from": user, "date": 1,
+                "old_chat_member": { "user": user, "status": "left" },
+                "new_chat_member": { "user": user, "status": "member" },
+            }),
+            _ => message,
+        };
         // Not `from_value`: teloxide can read the update kind only from a borrowed key.
-        let raw = json!({ "update_id": 1, kind: message }).to_string();
+        let raw = json!({ "update_id": 1, kind: payload }).to_string();
         let update: Update = serde_json::from_str(&raw).unwrap();
         assert!(update.chat().is_some(), "bad fixture: {update:?}");
         update
@@ -81,6 +102,7 @@ mod tests {
             RateLimiter::new(None, 1, Duration::from_secs(1)),
             "bot".to_string(),
             1,
+            Bot::new("unused"),
         )
     }
 
@@ -90,6 +112,8 @@ mod tests {
             ("message", "/recap"),
             ("message", "hi"),
             ("edited_message", "hi"),
+            ("chat_member", ""),
+            ("callback_query", "captcha:5:7"),
         ] {
             // No `Bot` or `Me` is provided: reaching any branch would panic on the
             // missing dependencies.
@@ -100,14 +124,37 @@ mod tests {
         }
     }
 
+    #[tokio::test]
+    async fn state_is_enough_for_every_handler() {
+        // The dispatcher runs the same check on start and panics if something is missing.
+        dptree::type_check(
+            router().sig(),
+            &deps![state_with_broken_db().await],
+            &[
+                dptree::Type::of::<Bot>(),
+                dptree::Type::of::<Update>(),
+                dptree::Type::of::<Me>(),
+            ],
+        );
+    }
+
+    /// Telegram does not send `chat_member` unless asked, and everything else the bot
+    /// does not handle must not be requested either.
     #[test]
-    fn chat_filter_does_not_widen_requested_update_kinds() {
-        let handler = enabled_chats_only()
-            .branch(Update::filter_message().endpoint(|| async { Ok::<(), RequestError>(()) }));
-        let description = format!("{:?}", handler.description());
-        assert!(
-            description.contains("observed: {Kind(Message)}"),
-            "{description}"
+    fn router_requests_exactly_the_handled_update_kinds() {
+        let description = format!("{:?}", router().description());
+        let (_, observed) = description.split_once("observed: {").unwrap();
+        let (observed, _) = observed.split_once('}').unwrap();
+        let mut kinds: Vec<_> = observed.split(", ").collect();
+        kinds.sort_unstable();
+        assert_eq!(
+            kinds,
+            [
+                "Kind(CallbackQuery)",
+                "Kind(ChatMember)",
+                "Kind(EditedMessage)",
+                "Kind(Message)",
+            ]
         );
     }
 }

@@ -22,4 +22,10 @@ pub enum AppError {
 
     #[error("Db query error: {0}")]
     DbError(String),
+
+    #[error("Telegram request error: {0}")]
+    Telegram(#[from] teloxide::RequestError),
+
+    #[error("Unknown {0}: {1}")]
+    UnknownValue(&'static str, String),
 }

@@ -1,0 +1,60 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "\n            DELETE FROM join_challenges j\n            USING chats c\n            WHERE\n                c.id = j.chat_id\n                AND j.chat_id = $1\n                AND j.user_id = $2\n                AND ($3::BIGINT IS NULL OR j.message_id IS NULL OR j.message_id = $3)\n            RETURNING\n                j.chat_id,\n                j.user_id,\n                j.answer,\n                j.message_id,\n                j.muted,\n                c.antispam_mode,\n                c.enabled AS chat_enabled\n        ",
+  "describe": {
+    "columns": [
+      {
+        "ordinal": 0,
+        "name": "chat_id",
+        "type_info": "Int8"
+      },
+      {
+        "ordinal": 1,
+        "name": "user_id",
+        "type_info": "Int8"
+      },
+      {
+        "ordinal": 2,
+        "name": "answer",
+        "type_info": "Int4"
+      },
+      {
+        "ordinal": 3,
+        "name": "message_id",
+        "type_info": "Int8"
+      },
+      {
+        "ordinal": 4,
+        "name": "muted",
+        "type_info": "Bool"
+      },
+      {
+        "ordinal": 5,
+        "name": "antispam_mode",
+        "type_info": "Text"
+      },
+      {
+        "ordinal": 6,
+        "name": "chat_enabled",
+        "type_info": "Bool"
+      }
+    ],
+    "parameters": {
+      "Left": [
+        "Int8",
+        "Int8",
+        "Int8"
+      ]
+    },
+    "nullable": [
+      false,
+      false,
+      false,
+      true,
+      false,
+      false,
+      false
+    ]
+  },
+  "hash": "e5cb9f2527275efd97e26522c4739833a9dbf3285d855ba3e69896799871c202"
+}
